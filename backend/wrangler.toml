@@ -1,0 +1,57 @@
+name = "ganjineh-api"
+account_id = "1bf3c277433e1cb657626744e98ede27"
+main = "src/index.ts"
+compatibility_date = "2026-11-24"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+ENVIRONMENT = "local"
+ALLOWED_ORIGINS = "http://localhost:8787,http://10.0.2.2:8787"
+RATE_LIMIT_MAX_REQUESTS = "120"
+RATE_LIMIT_WINDOW_SECONDS = "60"
+AI_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8"
+AI_FALLBACK_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+AI_TIMEOUT_MS = "8000"
+
+[ai]
+binding = "AI"
+
+[env.development]
+name = "ganjineh-api-dev"
+
+[env.development.vars]
+ENVIRONMENT = "development"
+ALLOWED_ORIGINS = "http://localhost:8787,http://10.0.2.2:8787"
+AI_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8"
+AI_FALLBACK_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+AI_TIMEOUT_MS = "8000"
+
+[env.development.ai]
+binding = "AI"
+
+[[env.development.d1_databases]]
+binding = "DB"
+database_name = "ganjineh-db-dev"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[env.production]
+name = "ganjineh-api-prod"
+
+[env.production.vars]
+ENVIRONMENT = "production"
+ALLOWED_ORIGINS = "https://ganjineh.ir"
+RATE_LIMIT_MAX_REQUESTS = "120"
+RATE_LIMIT_WINDOW_SECONDS = "60"
+AI_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8"
+AI_FALLBACK_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+AI_TIMEOUT_MS = "8000"
+
+[env.production.ai]
+binding = "AI"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "ganjineh-db-prod"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

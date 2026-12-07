@@ -1,0 +1,22 @@
+{
+  "name": "ganjineh-backend",
+  "version": "1.0.0",
+  "description": "Cloudflare Workers + D1 REST API for Ganjineh (Rasht Real Estate)",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc && node --test dist/tests/**/*.test.js",
+    "dev": "wrangler dev --env development",
+    "db:migrate:local": "wrangler d1 migrations apply ganjineh-db-dev --local --env development"
+  },
+  "dependencies": {
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250214.0",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.3",
+    "wrangler": "^3.109.0"
+  }
+}

@@ -1,0 +1,36 @@
+# Gradle & Android
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Signing & Secrets (NEVER COMMIT)
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*firebase-adminsdk*.json
+*service-account*.json
+google-services.json
+.env
+.env.*
+keystore.properties
+
+# Backend / Node / Cloudflare
+backend/node_modules/
+backend/dist/
+backend/.wrangler/
+.dev.vars
+.dev.vars.*
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
