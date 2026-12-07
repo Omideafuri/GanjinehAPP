@@ -197,7 +197,7 @@ fun SearchRoute(
                     contentPadding = PaddingValues(horizontal = GanjinehSpacing.PageMargin),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(PropertySortOption.entries) { sortOption ->
+                    items(PropertySortOption.entries, key = { it.name }) { sortOption ->
                         GanjineFilterChip(
                             label = sortOption.labelFa,
                             selected = sortOption == uiState.filter.sortOption,

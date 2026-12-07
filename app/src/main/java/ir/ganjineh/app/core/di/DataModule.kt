@@ -30,7 +30,14 @@ import ir.ganjineh.app.core.database.dao.FavoriteDao
 import ir.ganjineh.app.core.database.dao.PropertyDao
 import ir.ganjineh.app.core.database.dao.RecentlyViewedDao
 import ir.ganjineh.app.core.database.dao.SavedSearchDao
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import javax.inject.Qualifier
 import javax.inject.Singleton
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class DefaultDispatcher
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -60,6 +67,10 @@ object DatabaseModule {
 
     @Provides
     fun provideSavedSearchDao(db: GanjinehDatabase): SavedSearchDao = db.savedSearchDao()
+
+    @Provides
+    @DefaultDispatcher
+    fun provideDefaultDispatcher(): CoroutineDispatcher = Dispatchers.Default
 }
 
 @Module

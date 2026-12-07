@@ -115,7 +115,7 @@ fun SavedRoute(
                 contentPadding = PaddingValues(horizontal = GanjinehSpacing.PageMargin),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(collections) { (key, label) ->
+                items(collections, key = { it.first }) { (key, label) ->
                     GanjineFilterChip(
                         label = label,
                         selected = key == uiState.selectedCollectionKey,

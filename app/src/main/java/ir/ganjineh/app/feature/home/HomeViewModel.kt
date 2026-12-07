@@ -17,11 +17,15 @@ import ir.ganjineh.app.core.model.PropertyPreviewUiModel
 import ir.ganjineh.app.core.model.PropertySearchFilter
 import ir.ganjineh.app.core.model.TransactionType
 import ir.ganjineh.app.core.model.toPreviewUiModel
+import ir.ganjineh.app.core.di.DefaultDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -48,6 +52,7 @@ class HomeViewModel @Inject constructor(
     private val recentlyViewedRepository: RecentlyViewedRepository,
     userPreferencesRepository: UserPreferencesRepository,
     private val userAccountRepository: UserAccountRepository? = null,
+    @DefaultDispatcher private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val searchQueryFlow = MutableStateFlow("")
@@ -87,7 +92,8 @@ class HomeViewModel @Inject constructor(
             latestProperties = previewList.drop(2).ifEmpty { previewList },
             hasSampleData = properties.any { it.isSampleData },
         )
-    }.catch { throwable ->
+    }.flowOn(computationDispatcher)
+        .catch { throwable ->
         emit(
             HomeUiState(
                 isLoading = false,

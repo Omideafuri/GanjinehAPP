@@ -87,6 +87,7 @@ class SearchAiTest {
             savedSearchRepository = FakeSavedSearchRepo(),
             userPreferencesRepository = FakePrefsRepo(),
             aiSearchDataSource = fakeAi,
+            computationDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             vm.uiState.collect()
@@ -134,6 +135,7 @@ class SearchAiTest {
             savedSearchRepository = FakeSavedSearchRepo(),
             userPreferencesRepository = FakePrefsRepo(),
             aiSearchDataSource = failingAi,
+            computationDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             vm.uiState.collect()

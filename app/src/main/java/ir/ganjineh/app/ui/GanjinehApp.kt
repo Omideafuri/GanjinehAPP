@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -27,6 +28,9 @@ import androidx.navigation.compose.rememberNavController
 import ir.ganjineh.app.core.designsystem.component.GanjinehFloatingBottomBar
 import ir.ganjineh.app.core.designsystem.component.GanjinehNavTab
 import ir.ganjineh.app.core.designsystem.theme.GanjinehColors
+import ir.ganjineh.app.feature.map.LocalMapViewHolder
+import ir.ganjineh.app.feature.map.PersistentMapHost
+import ir.ganjineh.app.feature.map.rememberActivityMapViewHolder
 import ir.ganjineh.app.navigation.GanjinehDestination
 import ir.ganjineh.app.navigation.GanjinehNavHost
 
@@ -111,32 +115,41 @@ fun GanjinehApp(
             dest.hasRoute<GanjinehDestination.Profile>()
     } ?: true
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(GanjinehColors.Background),
-    ) {
-        GanjinehNavHost(
-            navController = navController,
-            modifier = Modifier.fillMaxSize(),
-        )
+    val mapViewHolder = rememberActivityMapViewHolder()
 
-        if (showBottomBar) {
-            GanjinehFloatingBottomBar(
-                tabs = tabs,
-                selectedIndex = selectedIndex,
-                onTabSelected = { index ->
-                    val target = tabs[index].route
-                    navController.navigate(target) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-                modifier = Modifier.align(Alignment.BottomCenter),
+    CompositionLocalProvider(LocalMapViewHolder provides mapViewHolder) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(GanjinehColors.Background),
+        ) {
+            PersistentMapHost(
+                holder = mapViewHolder,
+                modifier = Modifier.fillMaxSize(),
             )
+
+            GanjinehNavHost(
+                navController = navController,
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            if (showBottomBar) {
+                GanjinehFloatingBottomBar(
+                    tabs = tabs,
+                    selectedIndex = selectedIndex,
+                    onTabSelected = { index ->
+                        val target = tabs[index].route
+                        navController.navigate(target) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
     }
 }

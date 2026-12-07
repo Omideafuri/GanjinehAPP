@@ -13,11 +13,15 @@ import ir.ganjineh.app.core.model.PropertyCategory
 import ir.ganjineh.app.core.model.PropertyComparisonResult
 import ir.ganjineh.app.core.model.PropertyPreviewUiModel
 import ir.ganjineh.app.core.model.toPreviewUiModel
+import ir.ganjineh.app.core.di.DefaultDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -49,6 +53,7 @@ class SavedViewModel @Inject constructor(
     private val recentlyViewedRepository: RecentlyViewedRepository,
     private val comparisonUseCase: PropertyComparisonUseCase,
     private val userAccountRepository: UserAccountRepository? = null,
+    @DefaultDispatcher private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val selectedCollectionFlow = MutableStateFlow("ALL")
@@ -83,7 +88,8 @@ class SavedViewModel @Inject constructor(
             properties = sorted.map { it.toPreviewUiModel() },
             comparisonResult = comparisonUseCase(comparable),
         )
-    }.catch { throwable ->
+    }.flowOn(computationDispatcher)
+        .catch { throwable ->
         emit(
             SavedUiState(
                 isLoading = false,

@@ -134,6 +134,7 @@ class MapFeatureTest {
             propertyRepository = FakeMapPropertyRepository(sample),
             favoritesRepository = FakeMapFavoritesRepository(),
             recentlyViewedRepository = FakeMapRecentlyViewedRepository(),
+            computationDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             vm.uiState.collect()
@@ -193,6 +194,7 @@ class MapFeatureTest {
             propertyRepository = FakeMapPropertyRepository(emptyList()),
             favoritesRepository = FakeMapFavoritesRepository(),
             recentlyViewedRepository = FakeMapRecentlyViewedRepository(),
+            computationDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             vm.uiState.collect()
@@ -210,6 +212,36 @@ class MapFeatureTest {
         advanceUntilIdle()
         assertNull(vm.uiState.value.mapErrorMessage)
         assertTrue(vm.uiState.value.isMapReady)
+    }
+
+    @Test
+    fun `MapViewModel separates selection and overlay updates from full geoJson generation`() = runTest {
+        val sample = DevSampleDataSource.sampleProperties(nowMs = 1_700_000_000_000L)
+        val vm = MapViewModel(
+            propertyRepository = FakeMapPropertyRepository(sample),
+            favoritesRepository = FakeMapFavoritesRepository(),
+            recentlyViewedRepository = FakeMapRecentlyViewedRepository(),
+            computationDispatcher = UnconfinedTestDispatcher(testScheduler),
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.uiState.collect()
+        }
+        advanceUntilIdle()
+
+        val initialGeoJson = vm.uiState.value.geoJson
+        val initialProperties = vm.uiState.value.properties
+
+        vm.onMapLoaded()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.geoJson === initialGeoJson)
+        assertTrue(vm.uiState.value.properties === initialProperties)
+
+        vm.onMarkerSelected("prop-3")
+        advanceUntilIdle()
+        assertEquals("prop-3", vm.uiState.value.selectedProperty?.id)
+        assertTrue(vm.uiState.value.selectedGeoJson.contains("prop-3"))
+        assertTrue(vm.uiState.value.geoJson === initialGeoJson)
+        assertTrue(vm.uiState.value.properties === initialProperties)
     }
 }
 

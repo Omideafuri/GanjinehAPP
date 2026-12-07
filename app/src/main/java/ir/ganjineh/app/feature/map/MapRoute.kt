@@ -79,6 +79,7 @@ import ir.ganjineh.app.feature.map.components.MapAttribution
 @Composable
 fun MapRoute(
     onNavigateToSearch: () -> Unit,
+    isActive: Boolean = true,
     viewModel: MapViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -97,15 +98,16 @@ fun MapRoute(
 
     Box(
         modifier = Modifier
-            .fillMaxSize()
-            .background(GanjinehColors.SurfaceContainerLow),
+            .fillMaxSize(),
     ) {
         if (uiState.displayMode == MapDisplayMode.MAP) {
             // 1. Real Standard OpenStreetMap via MapLibre Native
             MapViewContainer(
                 geoJson = uiState.geoJson,
+                selectedGeoJson = uiState.selectedGeoJson,
                 cameraTarget = uiState.cameraTarget,
                 recenterUserLocationNonce = uiState.recenterUserLocationNonce,
+                isActive = isActive,
                 onMarkerClick = viewModel::onMarkerSelected,
                 onMapLoaded = viewModel::onMapLoaded,
                 onMapLoadFailed = viewModel::onMapLoadFailed,

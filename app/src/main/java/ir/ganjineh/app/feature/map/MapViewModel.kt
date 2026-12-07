@@ -14,11 +14,15 @@ import ir.ganjineh.app.core.model.PropertyPreviewUiModel
 import ir.ganjineh.app.core.model.PropertySearchFilter
 import ir.ganjineh.app.core.model.TransactionType
 import ir.ganjineh.app.core.model.toPreviewUiModel
+import ir.ganjineh.app.core.di.DefaultDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,6 +46,7 @@ data class MapUiState(
     val filter: PropertySearchFilter = PropertySearchFilter(),
     val properties: List<PropertyPreviewUiModel> = emptyList(),
     val geoJson: String = """{"type":"FeatureCollection","features":[]}""",
+    val selectedGeoJson: String = """{"type":"FeatureCollection","features":[]}""",
     val selectedProperty: PropertyPreviewUiModel? = null,
     val cameraTarget: MapCameraTarget? = null,
     val locationPermissionState: LocationPermissionState = LocationPermissionState.IDLE,
@@ -54,6 +59,7 @@ class MapViewModel @Inject constructor(
     private val favoritesRepository: FavoritesRepository,
     private val recentlyViewedRepository: RecentlyViewedRepository,
     private val userAccountRepository: UserAccountRepository? = null,
+    @DefaultDispatcher private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val displayModeFlow = MutableStateFlow(MapDisplayMode.MAP)
@@ -74,13 +80,23 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    private data class MapControlState(
-        val displayMode: MapDisplayMode,
+    private data class MapFilterCriteria(
         val query: String,
         val scope: String,
         val neighborhood: String?,
         val filter: PropertySearchFilter,
-        val selectedId: String?,
+    )
+
+    private data class FilteredMapData(
+        val criteria: MapFilterCriteria,
+        val effectiveFilter: PropertySearchFilter,
+        val properties: List<PropertyPreviewUiModel>,
+        val geoJson: String,
+    )
+
+    private data class MapSelectionState(
+        val selectedProperty: PropertyPreviewUiModel?,
+        val selectedGeoJson: String,
     )
 
     private data class MapOverlayState(
@@ -91,17 +107,54 @@ class MapViewModel @Inject constructor(
         val recenterNonce: Long,
     )
 
-    private val controlStateFlow = combine(
-        displayModeFlow,
+    private val filterCriteriaFlow = combine(
         searchQueryFlow,
         selectedScopeFlow,
         selectedNeighborhoodFlow,
         filterFlow,
-    ) { mode, query, scope, neighborhood, filter ->
-        MapControlState(mode, query, scope, neighborhood, filter, null)
-    }.combine(selectedPropertyIdFlow) { ctrl, selectedId ->
-        ctrl.copy(selectedId = selectedId)
+    ) { query, scope, neighborhood, filter ->
+        MapFilterCriteria(query, scope, neighborhood, filter)
     }
+
+    private val filteredDataFlow = combine(
+        propertyRepository.observeProperties(),
+        filterCriteriaFlow,
+    ) { properties, criteria ->
+        val effectiveFilter = criteria.filter.copy(
+            query = criteria.query,
+            neighborhood = criteria.neighborhood ?: criteria.filter.neighborhood,
+        )
+        val filtered = PropertyFilterEngine.filterAndSort(properties, effectiveFilter)
+            .map { it.toPreviewUiModel() }
+        val geoJson = PropertyMarkerGeoJson.buildFeatureCollectionJson(
+            properties = filtered,
+            selectedPropertyId = null,
+        )
+        FilteredMapData(
+            criteria = criteria,
+            effectiveFilter = effectiveFilter,
+            properties = filtered,
+            geoJson = geoJson,
+        )
+    }.flowOn(computationDispatcher)
+
+    private val selectionStateFlow = combine(
+        filteredDataFlow,
+        selectedPropertyIdFlow,
+    ) { filteredData, selectedId ->
+        val filtered = filteredData.properties
+        val selected = filtered.firstOrNull { it.id == selectedId }
+            ?: filtered.firstOrNull { it.hasCoordinates }
+            ?: filtered.firstOrNull()
+        val selectedGeoJson = PropertyMarkerGeoJson.buildFeatureCollectionJson(
+            properties = listOfNotNull(selected?.takeIf { it.hasCoordinates }),
+            selectedPropertyId = selected?.id,
+        )
+        MapSelectionState(
+            selectedProperty = selected,
+            selectedGeoJson = selectedGeoJson,
+        )
+    }.flowOn(computationDispatcher)
 
     private val overlayStateFlow = combine(
         isMapReadyFlow,
@@ -114,38 +167,24 @@ class MapViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<MapUiState> = combine(
-        propertyRepository.observeProperties(),
-        controlStateFlow,
+        filteredDataFlow,
+        selectionStateFlow,
+        displayModeFlow,
         overlayStateFlow,
-    ) { properties, ctrl, overlay ->
-        val effectiveFilter = ctrl.filter.copy(
-            query = ctrl.query,
-            neighborhood = ctrl.neighborhood ?: ctrl.filter.neighborhood,
-        )
-        val filtered = PropertyFilterEngine.filterAndSort(properties, effectiveFilter)
-            .map { it.toPreviewUiModel() }
-
-        val selected = filtered.firstOrNull { it.id == ctrl.selectedId }
-            ?: filtered.firstOrNull { it.hasCoordinates }
-            ?: filtered.firstOrNull()
-
-        val geoJson = PropertyMarkerGeoJson.buildFeatureCollectionJson(
-            properties = filtered,
-            selectedPropertyId = selected?.id,
-        )
-
+    ) { filteredData, selection, displayMode, overlay ->
         MapUiState(
             isLoading = false,
             isMapReady = overlay.isMapReady,
             mapErrorMessage = overlay.mapError,
-            displayMode = ctrl.displayMode,
-            searchQuery = ctrl.query,
-            selectedScope = ctrl.scope,
-            selectedNeighborhood = ctrl.neighborhood,
-            filter = effectiveFilter,
-            properties = filtered,
-            geoJson = geoJson,
-            selectedProperty = selected,
+            displayMode = displayMode,
+            searchQuery = filteredData.criteria.query,
+            selectedScope = filteredData.criteria.scope,
+            selectedNeighborhood = filteredData.criteria.neighborhood,
+            filter = filteredData.effectiveFilter,
+            properties = filteredData.properties,
+            geoJson = filteredData.geoJson,
+            selectedGeoJson = selection.selectedGeoJson,
+            selectedProperty = selection.selectedProperty,
             cameraTarget = overlay.cameraTarget,
             locationPermissionState = overlay.locationState,
             recenterUserLocationNonce = overlay.recenterNonce,

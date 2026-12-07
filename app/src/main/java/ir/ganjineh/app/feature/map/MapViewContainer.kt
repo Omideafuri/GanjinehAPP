@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -44,11 +45,13 @@ import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
 
-private const val SOURCE_ID = "ganjineh-properties-source"
+internal const val MAP_SOURCE_ID = "ganjineh-properties-source"
+internal const val MAP_SELECTED_SOURCE_ID = "ganjineh-selected-property-source"
 private const val LAYER_CLUSTER_CIRCLES = "ganjineh-cluster-circles"
 private const val LAYER_CLUSTER_COUNT = "ganjineh-cluster-count"
 private const val LAYER_APPROX_HALO = "ganjineh-approx-halo"
 private const val LAYER_PROPERTY_PINS = "ganjineh-property-pins"
+private const val LAYER_SELECTED_PIN = "ganjineh-selected-pin"
 private const val LAYER_PROPERTY_LABELS = "ganjineh-property-labels"
 
 data class MapCameraTarget(
@@ -61,6 +64,7 @@ data class MapCameraTarget(
 @Composable
 fun MapViewContainer(
     geoJson: String,
+    selectedGeoJson: String,
     cameraTarget: MapCameraTarget?,
     recenterUserLocationNonce: Long,
     onMarkerClick: (String) -> Unit,
@@ -68,43 +72,88 @@ fun MapViewContainer(
     onMapLoadFailed: (String) -> Unit,
     onUserLocationResult: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    isActive: Boolean = true,
 ) {
+    val retainedHolder = LocalMapViewHolder.current
+    if (retainedHolder != null) {
+        retainedHolder.bindRouteState(
+            visible = isActive,
+            geoJson = geoJson,
+            selectedGeoJson = selectedGeoJson,
+            cameraTarget = cameraTarget,
+            recenterUserLocationNonce = recenterUserLocationNonce,
+            onMarkerClick = onMarkerClick,
+            onMapLoaded = onMapLoaded,
+            onMapLoadFailed = onMapLoadFailed,
+            onUserLocationResult = onUserLocationResult,
+        )
+        DisposableEffect(retainedHolder) {
+            onDispose {
+                retainedHolder.setVisible(false)
+            }
+        }
+        return
+    }
+
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val holder = remember { MapViewHolder() }
 
-    MapLibreInitializer.ensureInitialized(context)
+    val mapLibreMap = holder.mapLibreMap
+    val loadedStyle = holder.loadedStyle
 
-    val mapView = remember { MapView(context) }
-    var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
-    var loadedStyle by remember { mutableStateOf<Style?>(null) }
+    val currentGeoJson by rememberUpdatedState(geoJson)
+    val currentSelectedGeoJson by rememberUpdatedState(selectedGeoJson)
+    val currentOnMarkerClick by rememberUpdatedState(onMarkerClick)
+    val currentOnMapLoaded by rememberUpdatedState(onMapLoaded)
+    val currentOnMapLoadFailed by rememberUpdatedState(onMapLoadFailed)
 
-    DisposableEffect(lifecycleOwner, mapView) {
+    holder.onMarkerClickDelegate = { id -> currentOnMarkerClick(id) }
+    holder.onMapLoadedDelegate = { currentOnMapLoaded() }
+    holder.onMapLoadFailedDelegate = { msg -> currentOnMapLoadFailed(msg) }
+
+    var attachedMapView by remember { mutableStateOf(holder.mapView) }
+
+    DisposableEffect(lifecycleOwner, holder, attachedMapView) {
+        val mapView = attachedMapView ?: return@DisposableEffect onDispose {}
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> mapView.onStart()
                 Lifecycle.Event.ON_RESUME -> mapView.onResume()
                 Lifecycle.Event.ON_PAUSE -> mapView.onPause()
                 Lifecycle.Event.ON_STOP -> mapView.onStop()
-                Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
+                Lifecycle.Event.ON_DESTROY -> holder.destroy()
                 else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.onDestroy()
+            holder.destroy()
         }
     }
 
     LaunchedEffect(loadedStyle, geoJson) {
         val style = loadedStyle ?: return@LaunchedEffect
-        val source = style.getSourceAs<GeoJsonSource>(SOURCE_ID)
+        if (holder.lastAppliedGeoJson == geoJson) return@LaunchedEffect
+        val source = style.getSourceAs<GeoJsonSource>(MAP_SOURCE_ID)
         source?.setGeoJson(geoJson)
+        holder.lastAppliedGeoJson = geoJson
+    }
+
+    LaunchedEffect(loadedStyle, selectedGeoJson) {
+        val style = loadedStyle ?: return@LaunchedEffect
+        if (holder.lastAppliedSelectedGeoJson == selectedGeoJson) return@LaunchedEffect
+        val source = style.getSourceAs<GeoJsonSource>(MAP_SELECTED_SOURCE_ID)
+        source?.setGeoJson(selectedGeoJson)
+        holder.lastAppliedSelectedGeoJson = selectedGeoJson
     }
 
     LaunchedEffect(mapLibreMap, cameraTarget?.nonce) {
         val map = mapLibreMap ?: return@LaunchedEffect
         val target = cameraTarget ?: return@LaunchedEffect
+        if (target.nonce == holder.lastHandledCameraNonce) return@LaunchedEffect
+        holder.lastHandledCameraNonce = target.nonce
         map.animateCamera(
             CameraUpdateFactory.newLatLngZoom(
                 LatLng(target.latitude, target.longitude),
@@ -115,82 +164,75 @@ fun MapViewContainer(
 
     LaunchedEffect(mapLibreMap, loadedStyle, recenterUserLocationNonce) {
         if (recenterUserLocationNonce <= 0L) return@LaunchedEffect
+        if (recenterUserLocationNonce == holder.lastHandledRecenterNonce) return@LaunchedEffect
         val map = mapLibreMap ?: return@LaunchedEffect
         val style = loadedStyle ?: return@LaunchedEffect
+        holder.lastHandledRecenterNonce = recenterUserLocationNonce
         val ok = MapLocationManager.enableAndCenterOnce(context, map, style)
         onUserLocationResult(ok)
     }
 
+    holder.bindRouteState(
+        visible = isActive,
+        geoJson = geoJson,
+        selectedGeoJson = selectedGeoJson,
+        cameraTarget = cameraTarget,
+        recenterUserLocationNonce = recenterUserLocationNonce,
+        onMarkerClick = currentOnMarkerClick,
+        onMapLoaded = currentOnMapLoaded,
+        onMapLoadFailed = currentOnMapLoadFailed,
+        onUserLocationResult = onUserLocationResult,
+    )
+
     AndroidView(
-        factory = {
-            mapView.apply {
-                addOnDidFailLoadingMapListener { errorMsg ->
-                    onMapLoadFailed(errorMsg.ifBlank { "خطا در دریافت نقشه" })
-                }
-                getMapAsync { map ->
-                    mapLibreMap = map
-                    map.setMinZoomPreference(RashtMapDefaults.MIN_ZOOM)
-                    map.setMaxZoomPreference(RashtMapDefaults.MAX_ZOOM)
-                    map.setLatLngBoundsForCameraTarget(RashtMapDefaults.BOUNDS)
-                    map.uiSettings.isAttributionEnabled = false // Rendered via clickable Compose MapAttribution
-                    map.uiSettings.isLogoEnabled = false
-
-                    map.cameraPosition = CameraPosition.Builder()
-                        .target(RashtMapDefaults.CENTER)
-                        .zoom(RashtMapDefaults.INITIAL_ZOOM)
-                        .build()
-
-                    val styleJson = OsmTileConfig.buildStandardOsmStyleJson()
-                    map.setStyle(Style.Builder().fromJson(styleJson)) { style ->
-                        setupPropertyLayers(style, geoJson)
-                        loadedStyle = style
-                        onMapLoaded()
-                    }
-
-                    map.addOnMapClickListener { point ->
-                        val screenPoint = map.projection.toScreenLocation(point)
-
-                        // 1. Check unclustered property pins first
-                        val propFeatures = map.queryRenderedFeatures(
-                            screenPoint,
-                            LAYER_PROPERTY_PINS,
-                            LAYER_APPROX_HALO,
-                        )
-                        val propId = propFeatures.firstOrNull()?.getStringProperty("id")
-                        if (!propId.isNullOrBlank()) {
-                            onMarkerClick(propId)
-                            return@addOnMapClickListener true
-                        }
-
-                        // 2. Check cluster circles -> zoom in naturally
-                        val clusterFeatures = map.queryRenderedFeatures(screenPoint, LAYER_CLUSTER_CIRCLES)
-                        val cluster = clusterFeatures.firstOrNull()
-                        if (cluster != null) {
-                            val nextZoom = (map.cameraPosition.zoom + 1.8).coerceAtMost(RashtMapDefaults.MAX_ZOOM)
-                            map.animateCamera(CameraUpdateFactory.newLatLngZoom(point, nextZoom))
-                            return@addOnMapClickListener true
-                        }
-
-                        false
-                    }
-                }
+        factory = { viewContext ->
+            holder.acquireOrCreateMapView(
+                context = viewContext,
+                onSetupLayers = ::setupPropertyLayers,
+                onQueryRenderedPin = ::queryRenderedPinId,
+                onQueryRenderedCluster = ::queryRenderedHasCluster,
+            ).also { mv ->
+                attachedMapView = mv
             }
         },
         modifier = modifier,
     )
 }
 
-private fun setupPropertyLayers(style: Style, initialGeoJson: String) {
-    if (style.getSource(SOURCE_ID) == null) {
+internal fun queryRenderedPinId(map: org.maplibre.android.maps.MapLibreMap, point: LatLng): String? {
+    val screenPoint = map.projection.toScreenLocation(point)
+    return map.queryRenderedFeatures(
+        screenPoint,
+        LAYER_SELECTED_PIN,
+        LAYER_PROPERTY_PINS,
+        LAYER_APPROX_HALO,
+    ).firstOrNull()?.getStringProperty("id")
+}
+
+internal fun queryRenderedHasCluster(map: org.maplibre.android.maps.MapLibreMap, point: LatLng): Boolean {
+    val screenPoint = map.projection.toScreenLocation(point)
+    return map.queryRenderedFeatures(screenPoint, LAYER_CLUSTER_CIRCLES).isNotEmpty()
+}
+
+internal fun setupPropertyLayers(
+    style: Style,
+    initialGeoJson: String,
+    initialSelectedGeoJson: String,
+) {
+    if (style.getSource(MAP_SOURCE_ID) == null) {
         val options = GeoJsonOptions()
             .withCluster(true)
             .withClusterRadius(50)
             .withClusterMaxZoom(15)
-        style.addSource(GeoJsonSource(SOURCE_ID, initialGeoJson, options))
+        style.addSource(GeoJsonSource(MAP_SOURCE_ID, initialGeoJson, options))
+    }
+
+    if (style.getSource(MAP_SELECTED_SOURCE_ID) == null) {
+        style.addSource(GeoJsonSource(MAP_SELECTED_SOURCE_ID, initialSelectedGeoJson))
     }
 
     if (style.getLayer(LAYER_CLUSTER_CIRCLES) == null) {
-        val clusterCircles = CircleLayer(LAYER_CLUSTER_CIRCLES, SOURCE_ID).apply {
+        val clusterCircles = CircleLayer(LAYER_CLUSTER_CIRCLES, MAP_SOURCE_ID).apply {
             setProperties(
                 circleColor(Color.parseColor("#D8E0D2")),
                 circleStrokeColor(Color.parseColor("#A7B89B")),
@@ -203,7 +245,7 @@ private fun setupPropertyLayers(style: Style, initialGeoJson: String) {
     }
 
     if (style.getLayer(LAYER_CLUSTER_COUNT) == null) {
-        val clusterCount = SymbolLayer(LAYER_CLUSTER_COUNT, SOURCE_ID).apply {
+        val clusterCount = SymbolLayer(LAYER_CLUSTER_COUNT, MAP_SOURCE_ID).apply {
             setProperties(
                 textField(exprToString(get("point_count"))),
                 textSize(13f),
@@ -218,7 +260,7 @@ private fun setupPropertyLayers(style: Style, initialGeoJson: String) {
 
     // Approximate location uncertainty halo (distinct from exact pin)
     if (style.getLayer(LAYER_APPROX_HALO) == null) {
-        val approxHalo = CircleLayer(LAYER_APPROX_HALO, SOURCE_ID).apply {
+        val approxHalo = CircleLayer(LAYER_APPROX_HALO, MAP_SOURCE_ID).apply {
             setProperties(
                 circleColor(Color.parseColor("#A7B89B")),
                 circleOpacity(0.28f),
@@ -236,41 +278,36 @@ private fun setupPropertyLayers(style: Style, initialGeoJson: String) {
         style.addLayer(approxHalo)
     }
 
-    // Verified property pin (and selected highlight)
+    // Verified property pins
     if (style.getLayer(LAYER_PROPERTY_PINS) == null) {
-        val propertyPins = CircleLayer(LAYER_PROPERTY_PINS, SOURCE_ID).apply {
+        val propertyPins = CircleLayer(LAYER_PROPERTY_PINS, MAP_SOURCE_ID).apply {
             setProperties(
-                circleColor(
-                    switchCase(
-                        eq(get("selected"), literal(true)),
-                        literal("#171717"),
-                        literal("#FFFFFF"),
-                    ),
-                ),
-                circleStrokeColor(
-                    switchCase(
-                        eq(get("selected"), literal(true)),
-                        literal("#171717"),
-                        literal("#A7B89B"),
-                    ),
-                ),
+                circleColor(Color.parseColor("#FFFFFF")),
+                circleStrokeColor(Color.parseColor("#A7B89B")),
                 circleStrokeWidth(2.5f),
-                circleRadius(
-                    switchCase(
-                        eq(get("selected"), literal(true)),
-                        literal(11f),
-                        literal(9f),
-                    ),
-                ),
+                circleRadius(9f),
             )
             setFilter(not(has("point_count")))
         }
         style.addLayer(propertyPins)
     }
 
+    // Selected property highlight pin (separate lightweight GeoJsonSource)
+    if (style.getLayer(LAYER_SELECTED_PIN) == null) {
+        val selectedPin = CircleLayer(LAYER_SELECTED_PIN, MAP_SELECTED_SOURCE_ID).apply {
+            setProperties(
+                circleColor(Color.parseColor("#171717")),
+                circleStrokeColor(Color.parseColor("#171717")),
+                circleStrokeWidth(2.5f),
+                circleRadius(11f),
+            )
+        }
+        style.addLayer(selectedPin)
+    }
+
     // Price label above each unclustered property marker
     if (style.getLayer(LAYER_PROPERTY_LABELS) == null) {
-        val labels = SymbolLayer(LAYER_PROPERTY_LABELS, SOURCE_ID).apply {
+        val labels = SymbolLayer(LAYER_PROPERTY_LABELS, MAP_SOURCE_ID).apply {
             setProperties(
                 textField(get("priceLabel")),
                 textSize(11f),

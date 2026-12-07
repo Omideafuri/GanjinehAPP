@@ -19,10 +19,14 @@ import ir.ganjineh.app.core.model.toPreviewUiModel
 import ir.ganjineh.app.core.network.NotificationItemDto
 import ir.ganjineh.app.core.network.NotificationPreferencesDto
 import ir.ganjineh.app.core.network.RemoteSavedSearchDto
+import ir.ganjineh.app.core.di.DefaultDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -68,6 +72,7 @@ class ProfileViewModel @Inject constructor(
     private val savedSearchRepository: SavedSearchRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
     private val userAccountRepository: UserAccountRepository,
+    @DefaultDispatcher private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val isAccountBusy = MutableStateFlow(false)
@@ -132,7 +137,8 @@ class ProfileViewModel @Inject constructor(
             accountError = error,
             accountMessage = message,
         )
-    }.stateIn(
+    }.flowOn(computationDispatcher)
+        .stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = ProfileUiState(),

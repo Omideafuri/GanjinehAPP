@@ -22,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -160,7 +161,7 @@ fun HomeRoute(
                 contentPadding = PaddingValues(horizontal = GanjinehSpacing.PageMargin),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(DevSampleFixtures.homeCategories) { category ->
+                items(DevSampleFixtures.homeCategories, key = { it }) { category ->
                     GanjineFilterChip(
                         label = category,
                         selected = category == uiState.selectedCategory,
@@ -253,10 +254,12 @@ fun HomeRoute(
 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     uiState.latestProperties.forEach { property ->
-                        PropertyCompactCard(
-                            property = property,
-                            onClick = { viewModel.onPropertyViewed(property.id) },
-                        )
+                        key(property.id) {
+                            PropertyCompactCard(
+                                property = property,
+                                onClick = { viewModel.onPropertyViewed(property.id) },
+                            )
+                        }
                     }
                 }
             }

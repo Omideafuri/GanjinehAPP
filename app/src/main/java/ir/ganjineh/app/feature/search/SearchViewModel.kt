@@ -26,11 +26,15 @@ import ir.ganjineh.app.core.model.withoutChipKey
 import ir.ganjineh.app.core.network.AiConversationTurnDto
 import ir.ganjineh.app.core.network.AiSearchDataSource
 import ir.ganjineh.app.core.network.toDomainFilter
+import ir.ganjineh.app.core.di.DefaultDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -60,6 +64,7 @@ class SearchViewModel @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val aiSearchDataSource: AiSearchDataSource,
     private val userAccountRepository: UserAccountRepository? = null,
+    @DefaultDispatcher private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val filterFlow = MutableStateFlow(PropertySearchFilter())
@@ -114,7 +119,8 @@ class SearchViewModel @Inject constructor(
             aiPreview = ai.preview,
             aiErrorMessage = ai.error,
         )
-    }.catch { throwable ->
+    }.flowOn(computationDispatcher)
+        .catch { throwable ->
         emit(
             SearchUiState(
                 isLoading = false,

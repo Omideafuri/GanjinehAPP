@@ -188,6 +188,7 @@ class UserFeaturesTest {
             userPreferencesRepository = FakeUserPreferencesRepository(),
             aiSearchDataSource = FakeAiSearchDataSource(),
             userAccountRepository = accountRepo,
+            computationDispatcher = testDispatcher,
         )
         val collectJob = launch(testDispatcher) { searchVm.uiState.collect() }
         advanceUntilIdle()
@@ -235,6 +236,7 @@ class UserFeaturesTest {
         savedSearchRepository = savedSearchRepo,
         userPreferencesRepository = FakeUserPreferencesRepository(),
         userAccountRepository = accountRepo,
+        computationDispatcher = testDispatcher,
     )
 }
 
