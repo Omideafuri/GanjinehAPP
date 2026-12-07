@@ -213,6 +213,7 @@ class RemoteUserAccountRepository @Inject constructor(
     }
 
     override suspend fun syncAccountData(): Result<Unit> = runCatching {
+        sessionDataStore.ensureMigrated()
         val bearer = requireBearer()
         syncAccountDataInternal(bearer)
     }
@@ -366,7 +367,7 @@ class RemoteUserAccountRepository @Inject constructor(
     }
 
     private suspend fun requireBearer(): String {
-        val current = sessionDataStore.sessionFlow.first()
+        val current = sessionDataStore.getCurrentSession()
         val token = current.accessToken
         if (!current.isAuthenticated || token.isNullOrBlank()) {
             throw IllegalStateException("برای این عملیات ابتدا وارد حساب کاربری خود شوید.")

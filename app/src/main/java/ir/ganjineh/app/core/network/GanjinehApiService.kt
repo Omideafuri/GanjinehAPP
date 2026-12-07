@@ -1,5 +1,6 @@
 package ir.ganjineh.app.core.network
 
+import retrofit2.Call
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -95,6 +96,9 @@ interface GanjinehApiService {
 
     @POST("api/v1/auth/refresh")
     suspend fun refreshSession(@Body request: RefreshRequestDto): ApiResponse<AuthSessionDto>
+
+    @POST("api/v1/auth/refresh")
+    fun refreshSessionCall(@Body request: RefreshRequestDto): Call<ApiResponse<AuthSessionDto>>
 
     @GET("api/v1/profile")
     suspend fun getProfile(@Header("Authorization") bearer: String): ApiResponse<AuthUserDto>

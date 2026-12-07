@@ -20,6 +20,8 @@ import ir.ganjineh.app.core.data.repository.RoomSavedSearchRepository
 import ir.ganjineh.app.core.data.repository.SavedSearchRepository
 import ir.ganjineh.app.core.data.repository.UserAccountRepository
 import ir.ganjineh.app.core.data.repository.UserPreferencesRepository
+import ir.ganjineh.app.core.datastore.AndroidKeystoreSessionCipher
+import ir.ganjineh.app.core.datastore.SessionCipher
 import ir.ganjineh.app.core.network.AiSearchDataSource
 import ir.ganjineh.app.core.network.RetrofitAiDataSource
 import ir.ganjineh.app.core.database.GanjinehDatabase
@@ -91,4 +93,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindUserAccountRepository(impl: RemoteUserAccountRepository): UserAccountRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSessionCipher(impl: AndroidKeystoreSessionCipher): SessionCipher
 }
