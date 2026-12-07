@@ -41,9 +41,13 @@ android {
         }
     }
 
+    val debugApiBaseUrl = (project.findProperty("GANJINEH_DEBUG_API_BASE_URL") as String?)
+        ?.takeIf { it.isNotBlank() }
+        ?: "http://10.0.2.2:8787/"
+
     buildTypes {
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8787/\"")
+            buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
         }
         release {
             isMinifyEnabled = true

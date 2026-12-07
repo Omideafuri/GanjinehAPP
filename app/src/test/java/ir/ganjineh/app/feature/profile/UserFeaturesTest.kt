@@ -403,6 +403,7 @@ private class FakeUserAccountRepository(
         return Result.success(Unit)
     }
 
+    override suspend fun toggleAndSyncFavorite(propertyId: String) = Unit
     override suspend fun syncFavoriteAdd(propertyId: String) = Unit
     override suspend fun syncFavoriteRemove(propertyId: String) = Unit
     override suspend fun registerDeviceToken(fcmToken: String): Result<Unit> = Result.success(Unit)

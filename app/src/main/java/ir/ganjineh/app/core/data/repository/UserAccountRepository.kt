@@ -70,6 +70,7 @@ interface UserAccountRepository {
 
     suspend fun deleteRemoteSavedSearch(id: String): Result<Unit>
 
+    suspend fun toggleAndSyncFavorite(propertyId: String)
     suspend fun syncFavoriteAdd(propertyId: String)
     suspend fun syncFavoriteRemove(propertyId: String)
     suspend fun registerDeviceToken(fcmToken: String): Result<Unit>
@@ -337,8 +338,18 @@ class RemoteUserAccountRepository @Inject constructor(
         _remoteSavedSearches.value = _remoteSavedSearches.value.filterNot { it.id == id }
     }
 
+    override suspend fun toggleAndSyncFavorite(propertyId: String) {
+        val wasFavorite = propertyId in favoritesRepository.observeFavoriteIds().first()
+        favoritesRepository.toggleFavorite(propertyId)
+        if (wasFavorite) {
+            syncFavoriteRemove(propertyId)
+        } else {
+            syncFavoriteAdd(propertyId)
+        }
+    }
+
     override suspend fun syncFavoriteAdd(propertyId: String) {
-        val current = sessionDataStore.sessionFlow.first()
+        val current = sessionDataStore.getCurrentSession()
         if (!current.isAuthenticated || current.accessToken.isNullOrBlank()) return
         runCatching {
             apiService.addRemoteFavorite("Bearer ${current.accessToken}", AddFavoriteRequestDto(propertyId))
@@ -346,7 +357,7 @@ class RemoteUserAccountRepository @Inject constructor(
     }
 
     override suspend fun syncFavoriteRemove(propertyId: String) {
-        val current = sessionDataStore.sessionFlow.first()
+        val current = sessionDataStore.getCurrentSession()
         if (!current.isAuthenticated || current.accessToken.isNullOrBlank()) return
         runCatching {
             apiService.removeRemoteFavorite("Bearer ${current.accessToken}", propertyId)

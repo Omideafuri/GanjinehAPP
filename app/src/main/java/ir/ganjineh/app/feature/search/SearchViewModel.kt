@@ -194,7 +194,11 @@ class SearchViewModel @Inject constructor(
 
     fun onToggleFavorite(propertyId: String) {
         viewModelScope.launch {
-            favoritesRepository.toggleFavorite(propertyId)
+            if (userAccountRepository != null) {
+                userAccountRepository.toggleAndSyncFavorite(propertyId)
+            } else {
+                favoritesRepository.toggleFavorite(propertyId)
+            }
         }
     }
 

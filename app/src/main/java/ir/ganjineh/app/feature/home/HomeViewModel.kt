@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.ganjineh.app.core.data.repository.FavoritesRepository
 import ir.ganjineh.app.core.data.repository.PropertyRepository
 import ir.ganjineh.app.core.data.repository.RecentlyViewedRepository
+import ir.ganjineh.app.core.data.repository.UserAccountRepository
 import ir.ganjineh.app.core.data.repository.UserPreferencesRepository
 import ir.ganjineh.app.core.domain.PropertyFilterEngine
 import ir.ganjineh.app.core.model.DevSampleFixtures
@@ -46,6 +47,7 @@ class HomeViewModel @Inject constructor(
     private val favoritesRepository: FavoritesRepository,
     private val recentlyViewedRepository: RecentlyViewedRepository,
     userPreferencesRepository: UserPreferencesRepository,
+    private val userAccountRepository: UserAccountRepository? = null,
 ) : ViewModel() {
 
     private val searchQueryFlow = MutableStateFlow("")
@@ -108,7 +110,11 @@ class HomeViewModel @Inject constructor(
 
     fun onToggleFavorite(propertyId: String) {
         viewModelScope.launch {
-            favoritesRepository.toggleFavorite(propertyId)
+            if (userAccountRepository != null) {
+                userAccountRepository.toggleAndSyncFavorite(propertyId)
+            } else {
+                favoritesRepository.toggleFavorite(propertyId)
+            }
         }
     }
 

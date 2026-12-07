@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.ganjineh.app.core.data.repository.FavoritesRepository
 import ir.ganjineh.app.core.data.repository.PropertyRepository
 import ir.ganjineh.app.core.data.repository.RecentlyViewedRepository
+import ir.ganjineh.app.core.data.repository.UserAccountRepository
 import ir.ganjineh.app.core.domain.PropertyComparisonUseCase
 import ir.ganjineh.app.core.model.PropertyCategory
 import ir.ganjineh.app.core.model.PropertyComparisonResult
@@ -47,6 +48,7 @@ class SavedViewModel @Inject constructor(
     private val favoritesRepository: FavoritesRepository,
     private val recentlyViewedRepository: RecentlyViewedRepository,
     private val comparisonUseCase: PropertyComparisonUseCase,
+    private val userAccountRepository: UserAccountRepository? = null,
 ) : ViewModel() {
 
     private val selectedCollectionFlow = MutableStateFlow("ALL")
@@ -104,7 +106,11 @@ class SavedViewModel @Inject constructor(
 
     fun onRemoveFavorite(propertyId: String) {
         viewModelScope.launch {
-            favoritesRepository.toggleFavorite(propertyId)
+            if (userAccountRepository != null) {
+                userAccountRepository.toggleAndSyncFavorite(propertyId)
+            } else {
+                favoritesRepository.toggleFavorite(propertyId)
+            }
         }
     }
 
