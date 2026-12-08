@@ -20,16 +20,19 @@ export const AiSortSchema = z
   .enum(["NEWEST", "CHEAPEST", "MOST_EXPENSIVE", "LARGEST_AREA"])
   .nullable();
 
+const nonPositiveToNull = (val: unknown): unknown =>
+  typeof val === "number" && Number.isFinite(val) && val <= 0 ? null : val;
+
 export const AiStructuredFiltersSchema = z
   .object({
     transactionType: AiTransactionTypeSchema,
     propertyType: AiPropertyCategorySchema,
     city: z.enum(["رشت"]).nullable(),
     neighborhood: z.string().trim().max(64).nullable(),
-    minPrice: z.number().int().min(0).max(10_000_000_000_000).nullable(),
-    maxPrice: z.number().int().min(0).max(10_000_000_000_000).nullable(),
-    minArea: z.number().int().min(1).max(1_000_000).nullable(),
-    maxArea: z.number().int().min(1).max(1_000_000).nullable(),
+    minPrice: z.preprocess(nonPositiveToNull, z.number().int().min(1).max(10_000_000_000_000).nullable()),
+    maxPrice: z.preprocess(nonPositiveToNull, z.number().int().min(1).max(10_000_000_000_000).nullable()),
+    minArea: z.preprocess(nonPositiveToNull, z.number().int().min(1).max(1_000_000).nullable()),
+    maxArea: z.preprocess(nonPositiveToNull, z.number().int().min(1).max(1_000_000).nullable()),
     bedrooms: z.number().int().min(0).max(20).nullable(),
     sort: AiSortSchema,
   })

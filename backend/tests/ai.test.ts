@@ -332,4 +332,51 @@ describe("Phase 7 Backend AI Integration", () => {
     assert.equal(body.data.aiGenerated, true);
     assert.equal(body.data.verifiedProperties[0].id, "real-1");
   });
+
+  it("treats zero or negative minPrice/maxPrice/minArea/maxArea as null while keeping bedrooms=0", async () => {
+    let capturedSystemPrompt = "";
+    const mockProvider: AiInferenceProvider = {
+      providerName: "mock-ai",
+      async generateStructuredJson(params) {
+        capturedSystemPrompt = params.systemPrompt;
+        return {
+          modelUsed: "mock-llama-3.1",
+          rawText: JSON.stringify({
+            schemaVersion: 1,
+            intent: "property_search",
+            filters: {
+              transactionType: "SALE",
+              propertyType: "APARTMENT",
+              city: "رشت",
+              neighborhood: "گلسار",
+              minPrice: 0,
+              maxPrice: -500,
+              minArea: 0,
+              maxArea: -10,
+              bedrooms: 0,
+              sort: null,
+            },
+            removedFilters: [],
+            missingInformation: [],
+            unsupportedRequirements: [],
+            clarificationNeeded: false,
+            clarificationQuestion: null,
+            assistantMessage: "فیلتر سوئیت در گلسار آماده شد.",
+          }),
+        };
+      },
+    };
+
+    const service = new AiInterpreterService(mockProvider, propRepo);
+    const result = await service.interpretQuery({
+      query: "یه سوئیت در گلسار می‌خوام",
+    });
+
+    assert.equal(result.filters.minPrice, null);
+    assert.equal(result.filters.maxPrice, null);
+    assert.equal(result.filters.minArea, null);
+    assert.equal(result.filters.maxArea, null);
+    assert.equal(result.filters.bedrooms, 0);
+    assert.match(capturedSystemPrompt, /به جای 0 از null/);
+  });
 });
