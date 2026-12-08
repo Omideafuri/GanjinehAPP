@@ -7,6 +7,38 @@ import { jsonError, jsonOk } from "../utils/response.js";
 
 const MAX_AI_REQUEST_BYTES = 16_384; // 16 KB cap
 
+/**
+ * The app sometimes sends the previous filters under `filters`
+  * instead of `currentFilters`, with only some fields filled in,
+   * or with extra fields. The request schema is strict, so any of
+    * that fails with 400 before the AI runs. Normalize the body
+     * first: keep only the known fields, use `filters` as an alias
+      * for `currentFilters`, and fill missing filter fields with null.
+       */
+function normalizeAiRequestBody(value: unknown): unknown {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
+    const body = value as Record<string, unknown>;
+    const filters = body.currentFilters ?? body.filters;
+    const out: Record<string, unknown> = { query: body.query };
+    if (filters !== null && typeof filters === "object" && !Array.isArray(filters)) {
+          const f = filters as Record<string, unknown>;
+          out.currentFilters = {
+                  transactionType: f.transactionType ?? null,
+                  propertyType: f.propertyType ?? null,
+                  city: f.city ?? null,
+                  neighborhood: f.neighborhood ?? null,
+                  minPrice: f.minPrice ?? null,
+                  maxPrice: f.maxPrice ?? null,
+                  minArea: f.minArea ?? null,
+                  maxArea: f.maxArea ?? null,
+                  bedrooms: f.bedrooms ?? null,
+                  sort: f.sort ?? null,
+          };
+    }
+    if (body.history !== undefined) out.history = body.history;
+    return out;
+}
+
 export async function handleAiRoutes(
   request: Request,
   url: URL,
@@ -53,7 +85,7 @@ export async function handleAiRoutes(
 
   try {
     if (path === "/api/v1/ai/interpret" || path === "/api/v1/ai/refine") {
-      const parsed = AiInterpretRequestSchema.safeParse(bodyJson);
+      const parsed = AiInterpretRequestSchema.safeParse(normalizeAiRequestBody(bodyJson));
       if (!parsed.success) {
         return jsonError(
           "VALIDATION_ERROR",
